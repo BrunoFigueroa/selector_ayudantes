@@ -1,5 +1,7 @@
 # Selector de ayudantes: flujo máximo de costo mínimo
 
+**Aplicación web:** https://brunofigueroa.github.io/selector_ayudantes/
+
 La aplicación web **corre completa en el navegador** del usuario ([index.html](index.html), con
 [stlite](https://github.com/whitphx/stlite): Streamlit sobre Pyodide/WebAssembly). Los archivos que se suben se
 procesan en el propio computador y **nunca se envían a ningún servidor**. Se publica como sitio estático
@@ -148,7 +150,7 @@ La página es estática: [index.html](index.html) descarga stlite y Python (Pyod
   ```
 
 - **GitHub Pages**: *Settings → Pages → Build and deployment → Deploy from a branch*, rama `main`, carpeta
-  `/ (root)`. Queda en `https://USUARIO.github.io/REPOSITORIO/` y se actualiza con cada push. El archivo
+  `/ (root)`. Queda en `https://brunofigueroa.github.io/selector_ayudantes/` y se actualiza con cada push. El archivo
   `.nojekyll` evita que GitHub procese los archivos.
 - **Netlify** (u otro hosting estático): publicar la raíz del repositorio, sin comando de build.
 
