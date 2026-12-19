@@ -1,7 +1,9 @@
 # Selector de ayudantes: flujo máximo de costo mínimo
 
-La aplicación web se despliega en Streamlit Community Cloud directamente desde este repositorio (rama `main`,
-archivo `app.py`), así que lo que corre en la web es exactamente este código fuente.
+La aplicación web **corre completa en el navegador** del usuario ([index.html](index.html), con
+[stlite](https://github.com/whitphx/stlite): Streamlit sobre Pyodide/WebAssembly). Los archivos que se suben se
+procesan en el propio computador y **nunca se envían a ningún servidor**. Se publica como sitio estático
+directamente desde este repositorio, así que lo que corre en la web es exactamente este código fuente.
 
 Herramienta para asignar ayudantes a las unidades de ayudantía (cátedra, corrector y laboratorio) de la Escuela
 de Informática y Telecomunicaciones (UDP). El problema se modela como una red de flujo `S → E → H → C → T` y
@@ -56,7 +58,7 @@ Para integrar el código en otro sistema, ver la [guía de implementación](GUIA
      algoritmo.
 4. **Descargar resultados (Excel)**: el mismo libro que genera `main.py`.
 
-Para ejecutarla localmente: `.venv/bin/streamlit run app.py` (abre http://localhost:8501). La pestaña *Red de
+Ver *Publicación de la versión web* para cómo se despliega. La pestaña *Red de
 flujo* necesita conexión a internet: el grafo se dibuja con librerías (Viz.js y svg-pan-zoom) que se cargan
 desde un CDN.
 
@@ -110,8 +112,9 @@ archivos en la barra lateral, *Datos del semestre*:
 - **Postulaciones** (`.xls` o `.xlsx`), exportadas de la plataforma de postulación.
 - **Programación académica** (`.xls` o `.xlsx`), exportada de SAP.
 
-Los archivos se validan al subirlos (si falta una columna, se indica cuál), se usan solo durante esa sesión y
-**no se guardan en el servidor**: al recargar la página hay que subirlos de nuevo. La página de inicio ofrece
+Los archivos se validan al subirlos (si falta una columna, se indica cuál) y se usan solo durante esa sesión:
+al recargar la página hay que subirlos de nuevo. En la versión web se procesan **dentro del navegador**: no
+salen del computador del usuario. La página de inicio ofrece
 una plantilla vacía del archivo de postulaciones con todas sus columnas.
 
 **No subir los datos al repositorio** (es público). El `.gitignore` excluye los `.xlsx`, `.xls` y `.csv`, y
@@ -133,6 +136,36 @@ Formato esperado:
   muestra la comparación con el proceso manual. Si los profesores aún no rankean, los postulantes se ordenan
   por notas. Sin la columna de causales, no se restringe a nadie.
 
+## Publicación de la versión web
+
+La página es estática: [index.html](index.html) descarga stlite y Python (Pyodide) desde un CDN y ejecuta
+`app.py` y `ayudantias/` en el navegador. No hay servidor Python ni nada que mantener encendido.
+
+- **Probarla localmente** (sirve los archivos tal cual; no sirve abrir `index.html` con doble clic):
+
+  ```bash
+  python3 -m http.server 8000      # desde la raíz del repositorio -> http://localhost:8000
+  ```
+
+- **GitHub Pages**: *Settings → Pages → Build and deployment → Deploy from a branch*, rama `main`, carpeta
+  `/ (root)`. Queda en `https://USUARIO.github.io/REPOSITORIO/` y se actualiza con cada push. El archivo
+  `.nojekyll` evita que GitHub procese los archivos.
+- **Netlify** (u otro hosting estático): publicar la raíz del repositorio, sin comando de build.
+
+A tener en cuenta:
+
+- La primera carga tarda unos 10–20 s (descarga Python, pandas y numpy); después el navegador los guarda en
+  caché. Resolver el modelo toma unos segundos.
+- Requiere internet para cargar la página, pero los datos no viajan: después de subirlos, la página solo
+  descarga librerías.
+- Si se agrega un módulo a `ayudantias/`, hay que agregarlo a la lista `files` de `index.html`. Las
+  dependencias del navegador están en `requirements` de ese mismo archivo (Streamlit lo trae stlite).
+- La consola del navegador muestra errores de `stlite.invalid/media/...` al generar descargas: son direcciones
+  internas de stlite que no existen en internet. Las descargas funcionan igual.
+
+También se puede ejecutar con Streamlit normal (`.venv/bin/streamlit run app.py`, http://localhost:8501), por
+ejemplo en un servidor de la Universidad; en ese caso los datos se procesan en ese servidor.
+
 ## Requisitos
 
 Python 3.10 o superior (probado con Python 3.12).
@@ -147,11 +180,12 @@ python3 -m venv .venv
 Todos los comandos se ejecutan desde la raíz del repositorio.
 
 ```bash
-.venv/bin/streamlit run app.py                    # aplicación web -> http://localhost:8501
+python3 -m http.server 8000                       # versión web (navegador) -> http://localhost:8000
+.venv/bin/streamlit run app.py                    # o con Streamlit normal -> http://localhost:8501
 .venv/bin/python main.py --datos POSTULACIONES.xlsx --oferta PROGRAMACION.xls   # -> salidas/asignacion.xlsx
 .venv/bin/python main.py --datos ... --oferta ... --cupos oferta                 # sobre toda la oferta
 .venv/bin/python main.py --datos ... --oferta ... --exportar-elegibilidad        # -> datos/elegibilidad.csv
-.venv/bin/python -m pytest tests                                                 # 47 pruebas
+.venv/bin/python -m pytest tests                                                 # 48 pruebas
 ```
 
 `salidas/` y `datos/` se crean al ejecutar y no se versionan.

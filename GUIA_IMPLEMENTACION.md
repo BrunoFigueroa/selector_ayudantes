@@ -56,6 +56,7 @@ Propiedades útiles para integrar:
 | `ayudantias/pipeline.py` | **Copiar `ejecutar` y `Resultado`**; `a_excel` es opcional | Orquesta el núcleo; `a_excel` solo genera el libro Excel |
 | `ayudantias/datos.py` | **Adaptar** | Lee Excel con los nombres de columna de la plataforma de postulación y de SAP (5.1–5.3) |
 | `app.py` | **Reemplazar** | Interfaz Streamlit; sirve de referencia para qué mostrar |
+| `index.html`, `.nojekyll` | Descartar | Publican `app.py` como página estática que corre en el navegador (stlite); no hacen falta dentro del sistema |
 | `main.py` | **Reemplazar** o descartar | Línea de comandos |
 | `tests/` | **Portar** | Las pruebas fijan el comportamiento esperado (sección 7) |
 

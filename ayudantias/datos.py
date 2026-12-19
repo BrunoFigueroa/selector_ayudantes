@@ -178,7 +178,10 @@ def _vincular(sec, oferta):
               for u, f in zip(oferta.index, oferta.itertuples()) if u not in usadas]
     if vacias:
         sec = pd.concat([sec, pd.DataFrame(vacias).set_index("seccion")])
-    sec = sec.join(oferta[["bloque", "profesor", "secciones_sap"]], on="unidad")
+    # map en vez de join: la clave tiene nulos (secciones sin par) y el join de pandas falla con
+    # ellos en el navegador (Pyodide); el resultado es el mismo
+    for col in ("bloque", "profesor", "secciones_sap"):
+        sec[col] = sec["unidad"].map(oferta[col])
     sec["en_oferta"] = sec["unidad"].notna()
     return sec
 

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Selector de ayudantes</title>
+  <!-- Versión que corre completa en el navegador (stlite = Streamlit sobre Pyodide/WebAssembly).
+       Los archivos que sube el usuario se procesan en su computador y nunca se envían a un servidor. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.css" />
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module">
+    import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.js";
+    mount(
+      {
+        requirements: ["pandas", "numpy", "openpyxl", "python-calamine"],
+        entrypoint: "app.py",
+        // Si se agrega un módulo a ayudantias/, hay que listarlo aquí.
+        files: {
+        "app.py": { url: "./app.py" },
+        "parametros.json": { url: "./parametros.json" },
+        "ayudantias/causales.py": { url: "./ayudantias/causales.py" },
+        "ayudantias/config.py": { url: "./ayudantias/config.py" },
+        "ayudantias/costos.py": { url: "./ayudantias/costos.py" },
+        "ayudantias/datos.py": { url: "./ayudantias/datos.py" },
+        "ayudantias/flujo.py": { url: "./ayudantias/flujo.py" },
+        "ayudantias/__init__.py": { url: "./ayudantias/__init__.py" },
+        "ayudantias/metricas.py": { url: "./ayudantias/metricas.py" },
+        "ayudantias/modelo.py": { url: "./ayudantias/modelo.py" },
+        "ayudantias/pipeline.py": { url: "./ayudantias/pipeline.py" },
+        },
+        streamlitConfig: {
+          "theme.base": "light",
+          "theme.primaryColor": "#1e3a8a",
+          "client.toolbarMode": "viewer",
+        },
+      },
+      document.getElementById("root"),
+    );
+  </script>
+</body>
+</html>
