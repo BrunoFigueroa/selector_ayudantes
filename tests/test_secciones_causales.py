@@ -1,0 +1,143 @@
+"""Datos con sección (vinculación exacta), causal de eliminación y gravedad de la inelegibilidad."""
+import pandas as pd
+import pytest
+
+from ayudantias import causales, costos, datos, modelo, pipeline
+from ayudantias.config import Parametros
+
+from rutas import OFERTA, RAIZ, saltar_sin_datos
+from rutas import POSTULACIONES as XLSX
+
+
+@pytest.fixture(scope="module")
+def entradas():
+    saltar_sin_datos()
+    return pipeline.cargar(XLSX, OFERTA)
+
+
+# --- secciones exactas ----------------------------------------------------------
+
+def test_carga_formato_con_seccion(entradas):
+    post, _ = entradas
+    assert len(post) == 1232 and post["alumno"].nunique() == 144
+    assert post["elegido_historico"].sum() == 124  # Seleccionado = Sí
+    assert post["nota_convalidada"].sum() == 4     # nota "A"
+    assert not post.duplicated(["alumno", "seccion"]).any()
+
+
+def test_vinculacion_exacta(entradas):
+    post, oferta = entradas
+    sec = datos.tabla_secciones(post, "historico", oferta)
+    # la sección de la postulación es el grupo de ayudantía (dos secciones SAP comparten el grupo 2)
+    assert sec.at["CIT2107-CAT-02", "unidad"] == "CIT2107-CAT-G02"
+    assert sec.at["CIT2107-CAT-02", "bloque"] == "MI 08:30"
+    assert sec.at["CIT2006-LAB-03", "unidad"] == "CIT2006-LAB-03"
+    # todas las unidades de la oferta aparecen una sola vez
+    assert sec["unidad"].dropna().is_unique and set(sec["unidad"].dropna()) == set(oferta.index)
+    # solo 5 secciones de postulación no existen en la programación (quedan sin bloque)
+    assert sec["unidad"].isna().sum() == 5
+
+
+def test_resultado_determinista(entradas):
+    post, oferta = entradas
+    a = pipeline.ejecutar(post, oferta, Parametros())
+    b = pipeline.ejecutar(post, oferta, Parametros())
+    pd.testing.assert_frame_equal(a.secciones, b.secciones)
+    assert set(a.asign["id_postulacion"]) == set(b.asign["id_postulacion"])
+
+
+def test_resultado_base_datos_con_seccion(entradas):
+    post, oferta = entradas
+    # escenario histórico: mismos cupos que el proceso manual, para comparar
+    r = pipeline.ejecutar(post, oferta, Parametros.desde_json(RAIZ / "parametros.json").con(cupos="historico"))
+    flujo = r.comparacion["Flujo costo mínimo"]
+    assert flujo["cubiertos"] == flujo["cupos"] == 124
+    assert flujo["choques horarios"] == 0 and flujo["excesos de tope"] == 0
+    assert flujo["con causal reciente asignados"] == 0
+    # con horarios exactos, el proceso manual tiene topes reales
+    assert r.comparacion.loc["choques horarios", "Histórico (manual)"] == 2
+
+
+# --- causal de eliminación ------------------------------------------------------
+
+def test_leer_causal():
+    assert causales.leer("No") == ([], None)
+    assert causales.leer("Sí: 1-2021, 2-2023") == ([causales.indice(1, 2021), causales.indice(2, 2023)], None)
+    assert causales.leer("Posible: 2-2026 (en curso)") == ([], causales.indice(2, 2026))
+    assert causales.leer(None) == ([], None)
+    assert causales.semestre_actual(["No", "Posible: 2-2026 (en curso)"]) == causales.indice(2, 2026)
+    assert causales.semestre_actual(["Sí: 1-2026"]) == causales.indice(2, 2026)  # el siguiente
+    assert causales.semestre_actual(["No"], "1-2027") == causales.indice(1, 2027)
+
+
+def _chico(filas, **param):
+    """Postulaciones sintéticas: (alumno, seccion, nota, promedio, causal)."""
+    df = pd.DataFrame(filas, columns=["alumno", "seccion", "nota", "promedio", "causal"])
+    df = df.assign(id_postulacion=range(len(df)), prio_alumno=1, prio_profe=1.0, total_postulaciones=1,
+                   elegido_historico=False, sigla="CIT0000", tipo="Cátedra")
+    p = Parametros(**param)
+    post = costos.anotar(df, p)
+    sec = pd.DataFrame({"cupos": 1}, index=sorted(df["seccion"].unique()))
+    return post, sec, p
+
+
+ACTUAL = "Posible: 2-2026 (en curso)"  # fija el semestre actual en 2-2026
+
+
+def test_ventana_de_causal():
+    filas = [("A", "S1", 6, 6, "Sí: 2-2025"), ("Z", "S2", 6, 6, ACTUAL)]
+    post, _, _ = _chico(filas, ventana_causal=3)
+    assert post.set_index("alumno").at["A", "causal_antiguedad"] == 2
+    assert post.set_index("alumno").at["A", "causal_reciente"]
+    assert not post.set_index("alumno").at["Z", "causal_reciente"]  # "posible" no cuenta por defecto
+    post, _, _ = _chico(filas, ventana_causal=1)
+    assert not post.set_index("alumno").at["A", "causal_reciente"]  # fuera de la ventana
+    post, _, _ = _chico(filas, contar_causal_posible=True)
+    assert post.set_index("alumno").at["Z", "causal_reciente"]
+
+
+def test_causal_excluir_nunca_se_asigna():
+    filas = [("A", "S1", 6, 6, "Sí: 1-2026"), ("Z", "S9", 6, 6, ACTUAL)]
+    post, sec, p = _chico(filas, modo_causal="excluir")
+    asign, _ = modelo.resolver(post, sec, p)
+    assert "A" not in set(asign["alumno"])
+    manual = modelo.decision_manual(post, asign, sec, p)
+    assert manual.loc[manual["alumno"] == "A", "motivo"].iloc[0] == "causal de eliminación"
+
+
+def test_causal_ultimo_recurso():
+    filas = [
+        ("A", "S1", 6, 6, "Sí: 1-2026"),   # S1: solo un alumno con causal -> entra (no hay otra opción)
+        ("B", "S2", 7, 7, "Sí: 1-2026"),   # S2: el de causal es mejor en todo...
+        ("C", "S2", 4, 4, "No"),           # ...pero hay uno sin causal (aunque no elegible) -> entra C
+        ("Z", "S9", 6, 6, ACTUAL),
+    ]
+    post, sec, p = _chico(filas, modo_causal="ultimo_recurso")
+    asign, info = modelo.resolver(post, sec, p)
+    elegidos = dict(zip(asign["seccion"], asign["alumno"]))
+    assert elegidos["S1"] == "A" and elegidos["S2"] == "C"
+
+
+# --- gravedad de la inelegibilidad ------------------------------------------------
+
+def test_gravedad_prefiere_al_que_esta_mas_cerca():
+    # ejemplo del Secretario: promedio 4,1 con 6,5 en el ramo es mejor que promedio 4,9 con 4,1 en el ramo
+    t = pd.DataFrame({"nota": [6.5, 4.1], "promedio": [4.1, 4.9]})
+    g = costos.gravedad(t, Parametros())
+    assert g[0] < g[1]
+    filas = [("X", "S1", 6.5, 4.1, "No"), ("Y", "S1", 4.1, 4.9, "No"), ("Z", "S9", 6, 6, ACTUAL)]
+    post, sec, p = _chico(filas)
+    asign, _ = modelo.resolver(post, sec, p)
+    assert dict(zip(asign["seccion"], asign["alumno"]))["S1"] == "X"
+    # la gravedad suma exactamente g·gravedad al costo (con g = 0 no influye)
+    post0, _, p0 = _chico(filas, peso_gravedad=0)
+    for f, f0 in zip(post.itertuples(), post0.itertuples()):
+        assert costos.costo_unitario(f, p) - costos.costo_unitario(f0, p0) == pytest.approx(p.peso_gravedad * f.gravedad)
+
+
+def test_gravedad_solo_para_no_elegibles(entradas):
+    post, _ = entradas
+    a = costos.anotar(post, Parametros())
+    assert (a.loc[a["elegible"], "gravedad"] == 0).all()
+    assert (a.loc[~a["elegible"], "gravedad"] > 0).all()
+    assert a["gravedad"].between(0, 1).all()

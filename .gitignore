@@ -1,0 +1,16 @@
+# Entorno y cachés
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Exportaciones
+*.zip
+
+# Datos del semestre y resultados: contienen información de alumnos y NO se versionan.
+# Se suben en la aplicación o se pasan a main.py con --datos y --oferta.
+*.xlsx
+*.xls
+*.csv
+salidas/
+datos/

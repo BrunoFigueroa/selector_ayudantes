@@ -1,0 +1,12 @@
+[theme]
+base = "light"
+primaryColor = "#1e3a8a"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true
+
+[client]
+toolbarMode = "viewer"

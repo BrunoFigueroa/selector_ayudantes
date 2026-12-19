@@ -1,0 +1,37 @@
+{
+  "_ayuda": "Parámetros del selector de ayudantes. Las claves que empiezan con '_' son comentarios y se ignoran. Ver README, sección Parámetros.",
+  "pesos": {
+    "_ayuda": "Costo de la arista H->C: a·P^O + b·P^E + c·P^A + d·[no elegible]. Deben sumar 1. P^O = ranking del profesor (oferta), P^E = prioridad del estudiante, P^A = orden por nota del ramo y promedio (asignatura). d = peso del alumno no elegible (modo 'penalizar'): con d > 0,5, en competencia directa por un cupo, siempre gana el elegible; con d menor hay más flexibilidad; con d = 0 se ignora la elegibilidad. Base: proporción a:b:c = 4:3:3 y d = 0,6.",
+    "a": 0.16,
+    "b": 0.12,
+    "c": 0.12,
+    "d": 0.6
+  },
+  "capacidades": {
+    "_ayuda": "Restricciones duras. max_ayudantias = c(S,E_i). capacidad_correccion = c(E_i, H_i,corr), el bloque ficticio de los correctores. cupos: historico | todas | oferta.",
+    "max_ayudantias": 4,
+    "capacidad_correccion": 4,
+    "cupos": "historico",
+    "incluir_no_rankeados": true
+  },
+  "elegibilidad": {
+    "_ayuda": "Elegible = promedio >= promedio_minimo y nota del ramo >= nota_minima_ramo. modo_no_elegibles: penalizar (usa d, por defecto) | dos_pasadas | excluir. archivo_elegibilidad: CSV generado con 'python main.py --exportar-elegibilidad' (columna elegible_manual = SI / NO / vacío); null para no usarlo. peso_gravedad (g): costo extra máximo de un no elegible según qué tan lejos está del mínimo (gravedad = subpeso_nota·déficit en el ramo + subpeso_promedio·déficit en el promedio; déficit = puntos bajo el mínimo / 2, hasta 1).",
+    "promedio_minimo": 5.0,
+    "nota_minima_ramo": 5.0,
+    "modo_no_elegibles": "penalizar",
+    "archivo_elegibilidad": null,
+    "peso_gravedad": 0.4,
+    "subpeso_nota": 0.6,
+    "subpeso_promedio": 0.4
+  },
+  "externas": {
+    "_ayuda": "Ayudantías que el alumno ya tiene en otros departamentos (p. ej. Ciencias Básicas); se restan de max_ayudantias. Formato: \"P001\": 1"
+  },
+  "causal": {
+    "_ayuda": "Causal de eliminación (columna «Causal de eliminación»). ventana_causal: semestres hacia atrás en que una causal restringe al alumno (0 = no se consideran). modo_causal: excluir (no se asigna nunca) | ultimo_recurso (solo si sin él el cupo quedaría vacío). contar_causal_posible: la causal «posible» del semestre en curso también restringe. semestre_actual: '2-2026' o null para tomar el que la columna marca «(en curso)».",
+    "ventana_causal": 3,
+    "modo_causal": "excluir",
+    "contar_causal_posible": false,
+    "semestre_actual": null
+  }
+}

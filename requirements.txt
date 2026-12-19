@@ -1,0 +1,9 @@
+# Versiones probadas (Python 3.12). networkx y pytest solo se usan en las pruebas.
+# streamlit solo se usa en la interfaz web (app.py).
+pandas==3.1.0
+numpy==2.5.4
+openpyxl==3.1.5
+python-calamine==0.11.0
+networkx==3.7
+pytest==9.2.0
+streamlit==1.68.0
