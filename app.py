@@ -1,11 +1,13 @@
 """Interfaz web del selector de ayudantes (Streamlit).
 
-Ejecutar localmente:   streamlit run app.py
+Versión web: index.html la ejecuta en el navegador con stlite (los datos no salen del computador).
+Ejecutar con Streamlit: streamlit run app.py
 Usa el mismo flujo que la línea de comandos (ayudantias/pipeline.py).
 """
 import hashlib
 import io
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -16,6 +18,15 @@ from ayudantias.config import CUPOS, MODOS_CAUSAL, MODOS_NO_ELEGIBLES, Parametro
 
 BASE = Path(__file__).parent
 BASE_P = Parametros.desde_json(BASE / "parametros.json")
+
+# En la versión web (index.html, stlite) Python corre dentro del navegador (Pyodide/emscripten)
+EN_NAVEGADOR = sys.platform == "emscripten"
+PRIVACIDAD = (
+    "🔒 **Todo se procesa en su navegador.** Los archivos no se envían a ningún servidor: no salen de este "
+    "computador y se descartan al cerrar o recargar la página."
+    if EN_NAVEGADOR else
+    "Los archivos se usan solo en esta sesión y no se guardan; se procesan en el equipo donde corre la "
+    "aplicación.")
 
 ETIQ_CUPOS = {
     "historico": "Histórico: unidades con un seleccionado (comparar con el manual)",
@@ -101,8 +112,8 @@ def pantalla_sin_datos():
     """Página de inicio mientras falte alguno de los dos archivos."""
     st.title("Selector de ayudantes")
     st.info("Para comenzar, suba en la barra lateral **las postulaciones** y **la programación académica** "
-            "del semestre. Los dos archivos son obligatorios; se usan solo en esta sesión y no se guardan "
-            "en el servidor.")
+            "del semestre. Los dos archivos son obligatorios.")
+    st.success(PRIVACIDAD)
     obligatorias = [c for c in datos.COLUMNAS if c not in datos.OPCIONALES]
     st.markdown(
         "**Postulaciones** (`.xls` o `.xlsx`): una fila por postulación.\n"
@@ -124,6 +135,8 @@ def seccion_datos():
     sb.header("Datos del semestre")
     post_up = sb.file_uploader("Postulaciones (.xls / .xlsx)", type=["xls", "xlsx"])
     oferta_up = sb.file_uploader("Programación académica SAP (.xls / .xlsx)", type=["xls", "xlsx"])
+    if EN_NAVEGADOR:
+        sb.caption("🔒 Se procesan en su navegador; no se envían a ningún servidor.")
     # las pruebas automáticas entregan los archivos por session_state (no hay archivos por defecto)
     prueba = st.session_state.get("archivos_prueba", {})
     post_bytes = post_up.getvalue() if post_up else prueba.get("postulaciones")
@@ -610,7 +623,7 @@ with tabs[5]:
     st.markdown("""
 **Ciclo de uso por semestre**
 1. **Datos**: subir las postulaciones exportadas de la plataforma (con los rankings de los profesores) y la
-   programación académica de SAP (obligatorios; no se guardan).
+   programación académica de SAP (obligatorios; no se guardan""" + (", y en la versión web no salen del navegador" if EN_NAVEGADOR else "") + """).
 2. **Criterios**: ajustar pesos, tope de ayudantías, umbrales de elegibilidad y ayudantías externas.
 3. **Revisión**: la pestaña *Asignación* trae la propuesta; *Decisión manual*, los cupos que el Secretario
    debe resolver; *Red de flujo*, la explicación de cada caso.
