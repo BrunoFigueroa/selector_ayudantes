@@ -12,23 +12,26 @@
   <div id="root"></div>
   <script type="module">
     import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.js";
+    // Evita mezclar versiones: el navegador (y GitHub Pages, que pide guardar 10 min) podría entregar
+    // un módulo viejo junto con un app.py nuevo. Los .py pesan poco, así que se piden siempre frescos.
+    const v = "?v=" + Date.now();
     mount(
       {
         requirements: ["pandas", "numpy", "openpyxl", "python-calamine"],
         entrypoint: "app.py",
         // Si se agrega un módulo a ayudantias/, hay que listarlo aquí.
         files: {
-        "app.py": { url: "./app.py" },
-        "parametros.json": { url: "./parametros.json" },
-        "ayudantias/causales.py": { url: "./ayudantias/causales.py" },
-        "ayudantias/config.py": { url: "./ayudantias/config.py" },
-        "ayudantias/costos.py": { url: "./ayudantias/costos.py" },
-        "ayudantias/datos.py": { url: "./ayudantias/datos.py" },
-        "ayudantias/flujo.py": { url: "./ayudantias/flujo.py" },
-        "ayudantias/__init__.py": { url: "./ayudantias/__init__.py" },
-        "ayudantias/metricas.py": { url: "./ayudantias/metricas.py" },
-        "ayudantias/modelo.py": { url: "./ayudantias/modelo.py" },
-        "ayudantias/pipeline.py": { url: "./ayudantias/pipeline.py" },
+        "app.py": { url: "./app.py" + v },
+        "parametros.json": { url: "./parametros.json" + v },
+        "ayudantias/causales.py": { url: "./ayudantias/causales.py" + v },
+        "ayudantias/config.py": { url: "./ayudantias/config.py" + v },
+        "ayudantias/costos.py": { url: "./ayudantias/costos.py" + v },
+        "ayudantias/datos.py": { url: "./ayudantias/datos.py" + v },
+        "ayudantias/flujo.py": { url: "./ayudantias/flujo.py" + v },
+        "ayudantias/__init__.py": { url: "./ayudantias/__init__.py" + v },
+        "ayudantias/metricas.py": { url: "./ayudantias/metricas.py" + v },
+        "ayudantias/modelo.py": { url: "./ayudantias/modelo.py" + v },
+        "ayudantias/pipeline.py": { url: "./ayudantias/pipeline.py" + v },
         },
         streamlitConfig: {
           "theme.base": "light",

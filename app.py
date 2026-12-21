@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import sys
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -16,6 +17,7 @@ import streamlit as st
 from ayudantias import costos, datos, modelo, pipeline
 from ayudantias.config import CUPOS, MODOS_CAUSAL, MODOS_NO_ELEGIBLES, Parametros
 
+T_INICIO = time.perf_counter()   # inicio de esta ejecución de la página (para el tiempo total)
 BASE = Path(__file__).parent
 BASE_P = Parametros.desde_json(BASE / "parametros.json")
 
@@ -58,13 +60,13 @@ VERSION_MODELO = hashlib.sha1(b"".join(f.read_bytes() for f in sorted(
     (Path(__file__).parent / "ayudantias").glob("*.py")))).hexdigest()[:12]
 
 
-@st.cache_data(show_spinner="Leyendo postulaciones y programación académica…")
+@st.cache_data(show_spinner=False)
 def cargar(post_bytes, oferta_bytes, version=VERSION_MODELO):
     """Lee los archivos subidos. Ningún dato se lee del disco del servidor."""
     return pipeline.cargar(io.BytesIO(post_bytes), io.BytesIO(oferta_bytes))
 
 
-@st.cache_data(show_spinner="Resolviendo flujo máximo de costo mínimo…", max_entries=32)
+@st.cache_data(show_spinner=False, max_entries=32)
 def resolver(post_bytes, oferta_bytes, params, version=VERSION_MODELO):
     post, oferta = cargar(post_bytes, oferta_bytes, version)
     return pipeline.ejecutar(post, oferta, Parametros(**params))
@@ -110,22 +112,24 @@ def plantilla_postulaciones():
 
 def pantalla_sin_datos():
     """Página de inicio mientras falte alguno de los dos archivos."""
-    st.title("Selector de ayudantes")
-    st.info("Para comenzar, suba en la barra lateral **las postulaciones** y **la programación académica** "
-            "del semestre. Los dos archivos son obligatorios.")
-    st.success(PRIVACIDAD)
-    obligatorias = [c for c in datos.COLUMNAS if c not in datos.OPCIONALES]
-    st.markdown(
-        "**Postulaciones** (`.xls` o `.xlsx`): una fila por postulación.\n"
-        f"- Columnas obligatorias: {', '.join(f'`{c}`' for c in obligatorias)}.\n"
-        f"- Opcionales: {', '.join(f'`{c}`' for c in datos.OPCIONALES)}. Sin «Seleccionado» (antes de asignar) no "
-        "hay comparación con el proceso manual; sin «Ranking del profesor» se ordena por notas; sin "
-        "«Causal de eliminación» no se restringe a nadie.\n"
-        "- «Sección» es el número de la ayudantía (cátedra y corrector) o del laboratorio en la programación.\n\n"
-        "**Programación académica** (`.xls` o `.xlsx`, export de SAP): columnas "
-        f"{', '.join(f'`{c}`' for c in datos.COLUMNAS_OFERTA)}.")
-    st.download_button("Descargar plantilla de postulaciones (.xlsx)", plantilla_postulaciones(),
-                       "plantilla_postulaciones.xlsx")
+    # todo en un solo bloque: al subir los archivos, el aviso de carga lo reemplaza de inmediato
+    with st.empty().container():
+        st.title("Selector de ayudantes")
+        st.info("Para comenzar, suba en la barra lateral **las postulaciones** y **la programación académica** "
+                "del semestre. Los dos archivos son obligatorios.")
+        st.success(PRIVACIDAD)
+        obligatorias = [c for c in datos.COLUMNAS if c not in datos.OPCIONALES]
+        st.markdown(
+            "**Postulaciones** (`.xls` o `.xlsx`): una fila por postulación.\n"
+            f"- Columnas obligatorias: {', '.join(f'`{c}`' for c in obligatorias)}.\n"
+            f"- Opcionales: {', '.join(f'`{c}`' for c in datos.OPCIONALES)}. Sin «Seleccionado» (antes de asignar) no "
+            "hay comparación con el proceso manual; sin «Ranking del profesor» se ordena por notas; sin "
+            "«Causal de eliminación» no se restringe a nadie.\n"
+            "- «Sección» es el número de la ayudantía (cátedra y corrector) o del laboratorio en la programación.\n\n"
+            "**Programación académica** (`.xls` o `.xlsx`, export de SAP): columnas "
+            f"{', '.join(f'`{c}`' for c in datos.COLUMNAS_OFERTA)}.")
+        st.download_button("Descargar plantilla de postulaciones (.xlsx)", plantilla_postulaciones(),
+                           "plantilla_postulaciones.xlsx")
     st.stop()
 
 
@@ -143,16 +147,27 @@ def seccion_datos():
     oferta_bytes = oferta_up.getvalue() if oferta_up else prueba.get("oferta")
     if not (post_bytes and oferta_bytes):
         pantalla_sin_datos()
+    # Aviso de carga en la página principal la primera vez que se procesan estos archivos (en la versión web
+    # leer, resolver y dibujar toma unos segundos y, sin aviso, la página parece detenida)
+    clave = hashlib.sha1(post_bytes + b"|" + oferta_bytes).hexdigest()
+    aviso = st.empty()
+    progreso = None
+    if st.session_state.get("datos_listos") != clave:
+        # un solo mensaje: mientras Python calcula, el navegador no recibe actualizaciones intermedias
+        progreso = aviso.status("Cargando y procesando los archivos… (puede tardar unos segundos)",
+                                state="running")
     try:
         post, oferta = cargar(post_bytes, oferta_bytes)
     except Exception as e:  # columnas faltantes, archivo dañado, etc.
+        aviso.empty()
         sb.error(f"No se pudieron leer los datos: {e}")
         st.stop()
     sb.caption(f"**Postulaciones:** {len(post):,} filas, {post['alumno'].nunique()} alumnos, "
                f"{post['sigla'].nunique()} cursos  \n**Programación:** {oferta['sigla'].nunique()} cursos CIT, "
                f"{len(oferta)} unidades")
     info = {"hay_historico": bool(post["elegido_historico"].any()),
-            "hay_causal": bool(post["causal"].notna().any())}
+            "hay_causal": bool(post["causal"].notna().any()),
+            "carga": (aviso, progreso, clave)}
     if not info["hay_historico"]:
         sb.info("Las postulaciones no traen asignación previa («Seleccionado»): no hay comparación con el proceso manual.")
     return post_bytes, oferta_bytes, info
@@ -378,7 +393,7 @@ def dot_funcionamiento(r, info):
            caja("red", f"Red S → E → H → C → T\\n{r.info['nodos']} nodos · {r.info['aristas']} aristas\\n"
                        f"capacidades = reglas · costo = preferencias"),
            caja("ssp", f"Caminos mínimos sucesivos\\n(Dijkstra con potenciales)\\nflujo {r.info['flujo']} en "
-                       f"{r.info['segundos'] * 1000:.0f} ms", "#fff7ed"),
+                       f"{r.info['segundos'] * 1000:.0f} ms (solo el algoritmo)", "#fff7ed"),
            '}',
            'subgraph cluster_out { label="4. Resultados"; style="rounded,filled"; fillcolor="#faf5ff"; color="#e9d5ff"; fontname="Helvetica-Bold";',
            caja("asig", f"Asignación propuesta\\n{int(flujo['cubiertos'])} de {cupos} cupos cubiertos"),
@@ -412,7 +427,7 @@ def _aplicar_edicion(clave, alumnos):
 
 
 def tabla_elegibilidad(r):
-    """Elegibilidad por alumno, editable: la columna «Decisión manual» se aplica al modelo al instante."""
+    """Elegibilidad por alumno, editable: la columna «Decisión manual» se aplica al modelo con «Aplicar cambios»."""
     st.markdown("**Elegibilidad por alumno**")
     st.caption("Marque **SI** (elegible) o **NO** (no elegible) en «Decisión manual»; «—» = se decide por "
                "las notas. Puede cambiar todas las filas que quiera: el modelo se resuelve de nuevo recién al "
@@ -471,9 +486,20 @@ def tabla_elegibilidad(r):
 st.session_state.setdefault("eleg_manual", {})   # alumno -> True (SI) / False (NO)
 st.session_state.setdefault("eleg_version", 0)
 params, post_bytes, oferta_bytes, info = barra_lateral()
+aviso_carga, progreso_carga, clave_datos = info["carga"]
+# Aviso de recálculo: si estos parámetros no se han calculado en la sesión, resolver toma unos segundos
+# (sobre todo en la versión web) y la página parece detenida sin un aviso visible
+clave_params = hashlib.sha1((clave_datos + json.dumps(params, sort_keys=True, default=str)).encode()).hexdigest()
+calculados = st.session_state.setdefault("params_calculados", set())
+if progreso_carga is None and clave_params not in calculados:
+    aviso_carga.status("Recalculando con los nuevos parámetros… (puede tardar unos segundos)", state="running")
 try:
+    _t = time.perf_counter()
     r = resolver(post_bytes, oferta_bytes, params, VERSION_MODELO)
+    # si tardó mucho menos que el cálculo registrado, el resultado venía de la caché (mismos parámetros)
+    REUTILIZADO = time.perf_counter() - _t < 0.5 * r.info.get("segundos_calculo", 0)
 except Exception as e:  # datos subidos con otro formato, parámetros inválidos, etc.
+    aviso_carga.empty()
     st.error(f"No se pudo resolver el modelo: {e}")
     st.stop()
 
@@ -483,9 +509,10 @@ st.markdown(
     "de Informática y Telecomunicaciones (UDP), con un modelo de **flujo máximo de costo mínimo**. "
     "Primero se cubre la mayor cantidad posible de cupos; entre esas asignaciones, se elige la de menor "
     "costo según las preferencias de profesores, estudiantes y el mérito académico. "
-    "Ajuste los parámetros en la barra lateral: el modelo se resuelve de nuevo al instante.")
+    "Ajuste los parámetros en la barra lateral: el modelo se resuelve de nuevo con cada cambio.")
 
 if int(r.secciones["cupos"].sum()) == 0:
+    aviso_carga.empty()
     st.warning("Con el escenario de cupos elegido no hay ninguna unidad que cubrir. Elija otro en "
                "«Cupos a cubrir» (por ejemplo, «Toda la oferta académica CIT»).")
     st.stop()
@@ -517,8 +544,8 @@ k[3].metric("No elegibles asignados", int(flujo["no elegibles asignados"]),
             **vs_manual("no elegibles asignados", "inverse"))
 k[4].metric("Con causal reciente", int(flujo["con causal reciente asignados"]),
             **vs_manual("con causal reciente asignados", "inverse"))
-k[5].metric("Tiempo de resolución", f"{r.info['segundos'] * 1000:.0f} ms",
-            f"{r.info['nodos']} nodos · {r.info['aristas']} aristas", delta_color="off", delta_arrow="off")
+# el tiempo se escribe al final, cuando la página ya está completa (ver la última línea)
+tiempo_ph = k[5].empty()
 
 st.download_button("Descargar resultados (Excel)", excel(post_bytes, oferta_bytes, params, VERSION_MODELO),
                    "asignacion.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -661,3 +688,25 @@ máximo (máxima cobertura) y, entre todos los flujos máximos, el de menor cost
 
 Código fuente, datos y documentación: ver el README del repositorio.
 """)
+
+# todo dibujado: se quita el aviso de carga y se recuerda que estos archivos ya se procesaron
+aviso_carga.empty()
+st.session_state["datos_listos"] = clave_datos
+calculados.add(clave_params)
+
+# Tiempo honesto: lo que tardó Python en esta actualización de la página (leer o reutilizar los datos,
+# calcular y armar las tablas). Después el navegador todavía dibuja la página; eso no se puede medir desde
+# Python y en la versión web suma cerca de un segundo más.
+def _ms(seg):
+    return f"{seg:.1f} s" if seg >= 1 else f"{seg * 1000:.0f} ms"
+
+
+detalle = ("cálculo reutilizado (mismos parámetros)" if REUTILIZADO else
+           f"cálculo {_ms(r.info.get('segundos_calculo', 0))} · algoritmo {_ms(r.info['segundos'])}")
+tiempo_ph.metric("Tiempo de cálculo", _ms(time.perf_counter() - T_INICIO), detalle,
+                 delta_color="off", delta_arrow="off",
+                 help="Tiempo que tardó Python en esta actualización: cálculo del modelo (costos, flujo, greedy y "
+                      "métricas) más armar las tablas. No incluye lo que tarda el navegador en dibujar la página "
+                      "después" + (" (en la versión web, cerca de 1 s más)." if EN_NAVEGADOR else ".") +
+                      " «Algoritmo»: solo el flujo máximo de costo mínimo. Si los parámetros ya se habían "
+                      "calculado antes, se reutiliza ese resultado.")

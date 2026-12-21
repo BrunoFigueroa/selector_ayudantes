@@ -65,7 +65,7 @@ def main():
     pasadas = f" (1ª pasada {info['flujo_pasada_1']}, 2ª pasada {info['flujo_pasada_2']})" \
         if "flujo_pasada_2" in info else ""
     print(f"Red: {info['nodos']} nodos, {info['aristas']} aristas | flujo={info['flujo']}{pasadas} | "
-          f"{info['segundos'] * 1000:.0f} ms\n")
+          f"algoritmo {info['segundos'] * 1000:.0f} ms | cálculo completo {info['segundos_calculo'] * 1000:.0f} ms\n")
     print(r.comparacion.to_string())
 
     if len(r.sin_cubrir):

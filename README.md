@@ -32,8 +32,10 @@ Para integrar el código en otro sistema, ver la [guía de implementación](GUIA
 ## Uso de la aplicación web
 
 1. Abrir la dirección de arriba y subir en la barra lateral **las postulaciones** y **la programación académica**
-   del semestre (los dos son obligatorios; ver *Datos del semestre* más abajo). La asignación aparece al instante.
-2. En la barra lateral, ajustar los parámetros. El modelo se resuelve de nuevo con cada cambio.
+   del semestre (los dos son obligatorios; ver *Datos del semestre* más abajo). La asignación aparece en unos
+   segundos; mientras tanto, un aviso indica que se están procesando los archivos.
+2. En la barra lateral, ajustar los parámetros. El modelo se resuelve de nuevo con cada cambio (con un aviso
+   «Recalculando…» mientras tanto).
 
    | Sección | Controles |
    |---|---|
@@ -157,7 +159,15 @@ La página es estática: [index.html](index.html) descarga stlite y Python (Pyod
 A tener en cuenta:
 
 - La primera carga tarda unos 10–20 s (descarga Python, pandas y numpy); después el navegador los guarda en
-  caché. Resolver el modelo toma unos segundos.
+  caché. En la versión web, procesar los archivos toma unos 5–6 s y cada cambio de parámetros unos 3–5 s
+  (Python en el navegador es más lento que en un servidor). La página muestra un aviso mientras carga o
+  recalcula; al volver a parámetros ya calculados en la sesión, reutiliza el resultado.
+- El indicador **Tiempo de cálculo** muestra lo que tardó Python en esa actualización y, debajo, el cálculo
+  del modelo (costos, flujo, greedy y métricas) y el algoritmo de flujo por separado. No incluye lo que tarda
+  el navegador en dibujar la página después (cerca de 1 s más).
+- `index.html` pide los `.py` con un marcador distinto en cada carga (`?v=...`) para que el navegador no
+  mezcle módulos viejos con nuevos (GitHub Pages pide guardarlos 10 minutos); las librerías pesadas siguen
+  en caché.
 - Requiere internet para cargar la página, pero los datos no viajan: después de subirlos, la página solo
   descarga librerías.
 - Si se agrega un módulo a `ayudantias/`, hay que agregarlo a la lista `files` de `index.html`. Las

@@ -4,6 +4,7 @@ Lo usan tanto la línea de comandos (main.py) como la interfaz web (app.py),
 así ambas producen exactamente el mismo resultado con los mismos parámetros.
 """
 import io
+import time
 from dataclasses import dataclass
 
 import pandas as pd
@@ -57,7 +58,11 @@ def plantilla_elegibilidad(post):
 
 
 def ejecutar(post_crudo, oferta, p):
-    """Resuelve el modelo con los parámetros `p` y calcula todo lo que se reporta."""
+    """Resuelve el modelo con los parámetros `p` y calcula todo lo que se reporta.
+
+    `info["segundos"]` mide solo el algoritmo de flujo; `info["segundos_calculo"]`, todo este cálculo
+    (costos, flujo, greedy, métricas y tablas)."""
+    t0 = time.perf_counter()
     post = costos.anotar(post_crudo, p)
     secciones = datos.tabla_secciones(post, p.cupos, oferta)
     horarios = datos.horarios_de_oferta(secciones) if oferta is not None else None
@@ -79,6 +84,7 @@ def ejecutar(post_crudo, oferta, p):
                   asign=asign, greedy=greedy, hist=hist, info=info, comparacion=comparacion,
                   sin_cubrir=modelo.no_cubiertas(asign, secciones),
                   manual=modelo.decision_manual(post, asign, secciones, p), carga=carga)
+    info["segundos_calculo"] = time.perf_counter() - t0
     return r
 
 

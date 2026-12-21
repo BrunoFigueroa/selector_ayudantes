@@ -154,7 +154,7 @@ Un `Resultado` con DataFrames listos para guardar o mostrar:
 | `carga` | Ayudantías asignadas por alumno | Control de carga |
 | `secciones` | Todas las unidades con sus cupos, postulantes, unidad SAP, bloque y profesor | Referencia |
 | `post` | Todas las postulaciones con las columnas calculadas (`P_O`, `P_E`, `P_A`, `elegible`, `gravedad`, `causal_reciente`, …) | Auditoría |
-| `info` | Flujo, costo, nodos, aristas y segundos de resolución | Registro técnico |
+| `info` | Flujo, costo, nodos, aristas; `segundos` (solo el algoritmo de flujo) y `segundos_calculo` (todo `ejecutar`) | Registro técnico |
 | `p` | Los parámetros usados | **Guardar junto con cada asignación** (auditoría) |
 
 La llave estable para escribir resultados de vuelta es `(alumno, sigla, tipo, num_seccion)`, o
