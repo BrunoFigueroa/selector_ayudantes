@@ -235,8 +235,11 @@ Si la base de datos guarda las causales como registros (alumno, año, semestre, 
 último semestre con causal), `causal_antiguedad` (semestres desde esa causal hasta el actual) y
 `causal_posible` (bool). El índice de semestre es `año·2 + semestre − 1` (`causales.indice`).
 
-`Parametros.semestre_actual` (`"2-2026"`) fija el semestre de referencia. Si es `None`, se toma el marcado
-«(en curso)» en la columna. En el sistema conviene pasarlo siempre explícito.
+`Parametros.semestre_actual` (`"2-2026"`) fija el semestre de referencia. Si es `None`, se toma de la fecha de
+hoy (`causales.semestre_de_fecha`: enero a junio = semestre 1, julio a diciembre = semestre 2). En el sistema
+conviene pasarlo siempre explícito (el semestre del proceso de asignación). `causales.semestre_en_archivo`
+devuelve el semestre que la columna marca «(en curso)», útil para advertir si no coincide. Las pruebas fijan la
+fecha en `tests/conftest.py` para no depender del día en que se ejecutan.
 
 ### 5.6 Parámetros (`config.py`)
 

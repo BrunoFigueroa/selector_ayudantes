@@ -65,9 +65,19 @@ def test_leer_causal():
     assert causales.leer("Sí: 1-2021, 2-2023") == ([causales.indice(1, 2021), causales.indice(2, 2023)], None)
     assert causales.leer("Posible: 2-2026 (en curso)") == ([], causales.indice(2, 2026))
     assert causales.leer(None) == ([], None)
-    assert causales.semestre_actual(["No", "Posible: 2-2026 (en curso)"]) == causales.indice(2, 2026)
-    assert causales.semestre_actual(["Sí: 1-2026"]) == causales.indice(2, 2026)  # el siguiente
-    assert causales.semestre_actual(["No"], "1-2027") == causales.indice(1, 2027)
+    assert causales.semestre_actual(configurado="1-2027") == causales.indice(1, 2027)
+    assert causales.semestre_en_archivo(["No", "Posible: 2-2026 (en curso)"]) == "2-2026"
+    assert causales.semestre_en_archivo(["No", "Sí: 1-2025"]) is None
+
+
+def test_semestre_actual_por_fecha():
+    import datetime
+    assert causales.semestre_de_fecha(datetime.date(2027, 1, 15)) == causales.indice(1, 2027)
+    assert causales.semestre_de_fecha(datetime.date(2027, 6, 30)) == causales.indice(1, 2027)
+    assert causales.semestre_de_fecha(datetime.date(2027, 7, 1)) == causales.indice(2, 2027)
+    assert causales.semestre_de_fecha(datetime.date(2026, 12, 31)) == causales.indice(2, 2026)
+    # sin configurar, se usa la fecha de hoy (fijada en diciembre de 2026 por conftest.py)
+    assert causales.semestre_actual() == causales.indice(2, 2026)
 
 
 def _chico(filas, **param):
@@ -81,7 +91,7 @@ def _chico(filas, **param):
     return post, sec, p
 
 
-ACTUAL = "Posible: 2-2026 (en curso)"  # fija el semestre actual en 2-2026
+ACTUAL = "Posible: 2-2026 (en curso)"  # causal «posible» del semestre en curso (2-2026)
 
 
 def test_ventana_de_causal():

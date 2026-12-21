@@ -44,7 +44,7 @@ class Parametros:
     ventana_causal: int = 3           # semestres hacia atrás en que una causal restringe (0 = no)
     contar_causal_posible: bool = False  # la causal "posible" del semestre en curso también restringe
     modo_causal: str = "excluir"      # excluir | ultimo_recurso
-    semestre_actual: str | None = None  # "2-2026"; None = el que marca la columna «(en curso)»
+    semestre_actual: str | None = None  # "2-2026"; None = según la fecha (ene–jun = 1, jul–dic = 2)
 
     # --- Otros datos de entrada ---
     externas: dict[str, int] = field(default_factory=dict)  # alumno -> ayudantías en otros deptos.

@@ -28,7 +28,7 @@
     "_ayuda": "Ayudantías que el alumno ya tiene en otros departamentos (p. ej. Ciencias Básicas); se restan de max_ayudantias. Formato: \"P001\": 1"
   },
   "causal": {
-    "_ayuda": "Causal de eliminación (columna «Causal de eliminación»). ventana_causal: semestres hacia atrás en que una causal restringe al alumno (0 = no se consideran). modo_causal: excluir (no se asigna nunca) | ultimo_recurso (solo si sin él el cupo quedaría vacío). contar_causal_posible: la causal «posible» del semestre en curso también restringe. semestre_actual: '2-2026' o null para tomar el que la columna marca «(en curso)».",
+    "_ayuda": "Causal de eliminación (columna «Causal de eliminación»). ventana_causal: semestres hacia atrás en que una causal restringe al alumno (0 = no se consideran). modo_causal: excluir (no se asigna nunca) | ultimo_recurso (solo si sin él el cupo quedaría vacío). contar_causal_posible: la causal «posible» del semestre en curso también restringe. semestre_actual: '2-2026' o null para tomarlo de la fecha (enero a junio = semestre 1, julio a diciembre = semestre 2).",
     "ventana_causal": 3,
     "modo_causal": "excluir",
     "contar_causal_posible": false,

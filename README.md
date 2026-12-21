@@ -43,8 +43,8 @@ Para integrar el código en otro sistema, ver la [guía de implementación](GUIA
    | **Pesos del costo** | Proporciones profesor : estudiante : asignatura y penalización `d` de los no elegibles |
    | **Capacidades** | Escenario de cupos, máximo de ayudantías y de correcciones por alumno, postulantes no rankeados |
    | **Elegibilidad** | Promedio general y nota del ramo mínimos; modo para los no elegibles |
-   | **Gravedad de la inelegibilidad** | Peso `g` y subpesos del déficit en la nota del ramo y en el promedio |
-   | **Causal de eliminación** | Ventana en semestres, modo y si cuenta la causal «posible» del semestre en curso |
+   | **Gravedad de la inelegibilidad** | Peso `g` e importancia de la nota del ramo y del promedio general |
+   | **Causal de eliminación** | Ventana en semestres, modo, si cuenta la causal «posible» del semestre en curso y semestre actual (por defecto, según la fecha) |
    | **Elegibilidad manual** | Opcional: CSV con decisiones `SI` / `NO` por alumno, que se cargan en la tabla de la pestaña *Alumnos* |
    | **Ayudantías en otros departamentos** | Ayudantías que el alumno ya tiene fuera (se restan de su máximo) |
 
@@ -99,7 +99,9 @@ prefiere al primero.
 **Causal de eliminación.** La columna trae los semestres con causal (`Sí: 1-2023, 2-2025`), `No`, o una causal
 posible del semestre en curso (`Posible: 2-2026 (en curso)`). Un alumno queda restringido si tiene una causal
 dentro de la ventana (3 semestres por defecto; 0 = no se consideran) o, si se activa la opción, una causal
-posible. Modos:
+posible. La ventana se cuenta desde el **semestre actual**, que se toma de la fecha (enero a junio = semestre 1,
+julio a diciembre = semestre 2) y se puede cambiar en la barra lateral; con 2-2026 y ventana 3 restringen las
+causales de 1-2026, 2-2025 y 1-2025. Si el archivo marca otro semestre «(en curso)», la página lo advierte. Modos:
 
 | Modo | Efecto |
 |---|---|
@@ -240,11 +242,11 @@ solos.
 | `elegibilidad.modo_no_elegibles` | `penalizar` | `penalizar`, `dos_pasadas` o `excluir` |
 | `elegibilidad.archivo_elegibilidad` | `null` | CSV con la decisión manual por alumno (`SI` / `NO`) |
 | `elegibilidad.peso_gravedad` | 0,4 | Peso `g` de la gravedad de un no elegible |
-| `elegibilidad.subpeso_nota`, `subpeso_promedio` | 0,6 / 0,4 | Subpesos del déficit en la nota del ramo y en el promedio |
+| `elegibilidad.subpeso_nota`, `subpeso_promedio` | 0,6 / 0,4 | Importancia de la nota del ramo y del promedio general (en la página: «Nota del ramo» y «Promedio general») |
 | `causal.ventana_causal` | 3 | Semestres hacia atrás en que una causal restringe (0 = no se consideran) |
 | `causal.modo_causal` | `excluir` | `excluir` (no asignar nunca) o `ultimo_recurso` |
 | `causal.contar_causal_posible` | `false` | Si la causal «posible» del semestre en curso también restringe |
-| `causal.semestre_actual` | `null` | Semestre de referencia (`"2-2026"`); `null` = el marcado «(en curso)» |
+| `causal.semestre_actual` | `null` | Semestre de referencia (`"2-2026"`); `null` = según la fecha (enero a junio = 1, julio a diciembre = 2) |
 | `externas` | vacío | Ayudantías en otros departamentos, p. ej. `"P001": 1` |
 
 ## Entradas y salidas

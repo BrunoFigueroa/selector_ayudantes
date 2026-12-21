@@ -5,11 +5,15 @@ Formato de la columna "Causal de eliminación" (listas oficiales de SAP):
   "Sí: 1-2021, 1-2022, 1-2026"  semestres en que cayó (semestre-año).
   "Posible: 2-2026 (en curso)"  solo posible en el semestre en curso (faltan notas).
 
+El semestre actual sale de la fecha (enero a junio = semestre 1, julio a diciembre = semestre 2),
+salvo que se fije a mano (`Parametros.semestre_actual`, p. ej. "2-2026").
+
 La antigüedad de una causal es cuántos semestres pasaron desde la última:
 con semestre actual 2-2026, una causal en 1-2026 tiene antigüedad 1, una en
 2-2025 antigüedad 2, y así. Una causal "posible" del semestre en curso tiene
 antigüedad 0.
 """
+import datetime
 import re
 
 import pandas as pd
@@ -39,20 +43,33 @@ def leer(texto):
     return [], None
 
 
-def semestre_actual(causales, configurado=None):
-    """Índice del semestre en curso: el configurado ('2-2026'), el que la columna marca
-    «(en curso)», o el siguiente a la última causal registrada."""
+def hoy():
+    """Fecha de hoy (función aparte para que las pruebas puedan fijarla)."""
+    return datetime.date.today()
+
+
+def semestre_de_fecha(fecha=None):
+    """Índice del semestre de una fecha: enero a junio = semestre 1; julio a diciembre = semestre 2."""
+    fecha = fecha or hoy()
+    return indice(1 if fecha.month <= 6 else 2, fecha.year)
+
+
+def semestre_actual(causales=None, configurado=None):
+    """Índice del semestre en curso: el configurado ('2-2026') o, si no hay, el de la fecha de hoy.
+    (`causales` se mantiene por compatibilidad; el semestre ya no se deduce del archivo.)"""
     if configurado:
         m = _SEMESTRE.fullmatch(str(configurado).strip())
         if not m:
             raise ValueError(f"semestre_actual debe tener la forma 2-2026 (es {configurado!r})")
         return indice(*m.groups())
-    en_curso = [leer(t)[1] for t in causales]
-    en_curso = [i for i in en_curso if i is not None]
-    if en_curso:
-        return max(en_curso)
-    pasados = [i for t in causales for i in leer(t)[0]]
-    return max(pasados) + 1 if pasados else None
+    return semestre_de_fecha()
+
+
+def semestre_en_archivo(causales):
+    """Semestre que la columna marca «(en curso)», como texto ('2-2026'), o None. Sirve para avisar si
+    no coincide con el semestre actual elegido."""
+    marcados = [p for _, p in (leer(t) for t in causales) if p is not None]
+    return texto_semestre(max(marcados)) if marcados else None
 
 
 def anotar(post, configurado=None):

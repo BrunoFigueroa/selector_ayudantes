@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from ayudantias import costos, datos, modelo, pipeline
+from ayudantias import causales, costos, datos, modelo, pipeline
 from ayudantias.config import CUPOS, MODOS_CAUSAL, MODOS_NO_ELEGIBLES, Parametros
 
 T_INICIO = time.perf_counter()   # inicio de esta ejecución de la página (para el tiempo total)
@@ -167,6 +167,7 @@ def seccion_datos():
                f"{len(oferta)} unidades")
     info = {"hay_historico": bool(post["elegido_historico"].any()),
             "hay_causal": bool(post["causal"].notna().any()),
+            "semestre_archivo": causales.semestre_en_archivo(post["causal"]),
             "carga": (aviso, progreso, clave)}
     if not info["hay_historico"]:
         sb.info("Las postulaciones no traen asignación previa («Seleccionado»): no hay comparación con el proceso manual.")
@@ -211,15 +212,17 @@ def barra_lateral():
     modo = sb.selectbox("Postulantes no elegibles", MODOS_NO_ELEGIBLES,
                         MODOS_NO_ELEGIBLES.index(BASE_P.modo_no_elegibles), format_func=ETIQ_MODOS.get)
     sb.subheader("Gravedad de la inelegibilidad")
-    sb.caption("Ordena a los no elegibles entre sí: se prefiere al que está más cerca de cumplir el mínimo. "
-               "2 puntos bajo el mínimo = gravedad máxima.")
+    sb.caption("Ordena a los no elegibles entre sí: se prefiere al que está más cerca de cumplir los mínimos. "
+               "Una nota 2 puntos o más bajo el mínimo cuenta como el peor caso.")
     g = sb.slider("Peso de la gravedad (g)", 0.0, 1.0, BASE_P.peso_gravedad, 0.05,
                   help="Costo extra máximo de un no elegible según su gravedad, además de d. 0 = todos los "
                        "no elegibles valen lo mismo.")
-    wn = sb.slider("Subpeso: déficit en la nota del ramo", 0, 10, round(BASE_P.subpeso_nota * 10))
-    wp = sb.slider("Subpeso: déficit en el promedio general", 0, 10, round(BASE_P.subpeso_promedio * 10))
+    ayuda_imp = ("Importancia relativa de lo que le falta al alumno en la nota del ramo frente a lo que le falta "
+                 "en el promedio general. Son proporciones: 6 y 4 equivale a 60 % y 40 %.")
+    wn = sb.slider("Nota del ramo", 0, 10, round(BASE_P.subpeso_nota * 10), help=ayuda_imp)
+    wp = sb.slider("Promedio general", 0, 10, round(BASE_P.subpeso_promedio * 10), help=ayuda_imp)
     if wn + wp == 0:
-        sb.warning("Los dos subpesos son 0: se usan partes iguales.")
+        sb.warning("Las dos importancias son 0: se usan partes iguales.")
         wn = wp = 1
 
     sb.subheader("Causal de eliminación")
@@ -233,6 +236,21 @@ def barra_lateral():
     posible = sb.checkbox("Contar la causal «posible» del semestre en curso", BASE_P.contar_causal_posible,
                           disabled=not info["hay_causal"],
                           help="Causal aún no confirmada porque faltan notas del semestre en curso.")
+    # semestre actual: por defecto según la fecha (enero a junio = 1, julio a diciembre = 2); se puede cambiar
+    por_fecha = causales.texto_semestre(causales.semestre_actual(configurado=BASE_P.semestre_actual))
+    sem_def, anio_def = (int(x) for x in por_fecha.split("-"))
+    c_sem, c_anio = sb.columns(2)
+    sem = c_sem.selectbox("Semestre actual", (1, 2), index=sem_def - 1, disabled=not info["hay_causal"],
+                          help="Referencia para contar cuántos semestres pasaron desde cada causal. Por "
+                               "defecto se toma de la fecha: enero a junio = 1, julio a diciembre = 2.")
+    anio = c_anio.number_input("Año", 2000, 2100, anio_def, step=1, disabled=not info["hay_causal"])
+    semestre = f"{sem}-{int(anio)}"
+    if info["hay_causal"]:
+        origen = "según la fecha de hoy" if semestre == por_fecha else "elegido a mano"
+        sb.caption(f"Semestre actual: **{semestre}** ({origen}).")
+        if info["semestre_archivo"] and info["semestre_archivo"] != semestre:
+            sb.warning(f"El archivo marca **{info['semestre_archivo']}** como semestre en curso, distinto del "
+                       f"semestre actual elegido ({semestre}). Revise cuál corresponde.")
     if not info["hay_causal"]:
         sb.caption("Las postulaciones cargadas no traen «Causal de eliminación».")
 
@@ -257,6 +275,7 @@ def barra_lateral():
                               modo_no_elegibles=modo,
                               peso_gravedad=float(g), subpeso_nota=wn / (wn + wp), subpeso_promedio=wp / (wn + wp),
                               ventana_causal=int(ventana), modo_causal=modo_c, contar_causal_posible=posible,
+                              semestre_actual=semestre,
                               externas=leer_externas(externas_txt),
                               elegibilidad_manual=dict(st.session_state["eleg_manual"]))
     sb.caption(f"a = {params.a:.3f} · b = {params.b:.3f} · c = {params.c:.3f} · d = {params.d:.2f} · "
@@ -676,8 +695,8 @@ with tabs[5]:
 - $P^E$: prioridad que el alumno le dio a esa postulación.
 - $P^A$: orden de la sección por nota del ramo y promedio general.
 - $d$: penalización por inelegibilidad (promedio o nota bajo el mínimo): separa a elegibles de no elegibles.
-- $g$ · gravedad: ordena a los no elegibles entre sí. Gravedad = subpeso de la nota × déficit en el ramo +
-  subpeso del promedio × déficit en el promedio (déficit = puntos bajo el mínimo / 2, hasta 1).
+- $g$ · gravedad: ordena a los no elegibles entre sí. Gravedad = importancia del ramo × lo que falta en el ramo
+  + importancia del promedio × lo que falta en el promedio (lo que falta = puntos bajo el mínimo / 2, hasta 1).
 - **Causal de eliminación** dentro de la ventana de semestres: sin arista («no asignar nunca») o con un costo
   enorme («solo si no hay otra opción»: primero se cubren los cupos, después se minimiza la cantidad de
   causales y recién después las preferencias).
