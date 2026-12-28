@@ -184,3 +184,71 @@ def test_planilla_xml_de_excel_2003():
     assert of.loc["CIT9999-CAT-G01", "bloque"] == "MI 10:00"
     assert of.loc["CIT9999-CAT-G01", "profesor"] == "PROFE UNO"
     assert of.loc["CIT9999-LAB-02", "bloque"] == "VI 14:30"
+
+
+# --- números con coma decimal y valores inválidos en las postulaciones ------------
+
+def _postulaciones_texto(nota="5,3", promedio=" 5,8 ", ranking="2"):
+    """Postulaciones mínimas con las notas como texto (como podría exportarlas otra plataforma)."""
+    import io
+    df = pd.DataFrame({
+        "ID alumno": ["P1", "P2", "P3"], "Código": "CIT9999", "Asignatura": "CURSO", "Sección": [1, 1, "2 "],
+        "Tipo de ayudante": "Cátedra", "Nota en el ramo": [nota, "A", ""], "Promedio": [promedio, "6.1", "4,9"],
+        "Ranking del alumno": [ranking, "1", "1"], "Ranking del profesor": ["1", "", "2,0"],
+    })
+    b = io.BytesIO(); df.to_excel(b, index=False); b.seek(0)
+    return b
+
+
+def test_postulaciones_con_coma_decimal():
+    d = datos.cargar_postulaciones(_postulaciones_texto())
+    assert d["nota"].tolist()[0] == 5.3 and pd.isna(d["nota"].tolist()[1]) and pd.isna(d["nota"].tolist()[2])
+    assert d["nota_convalidada"].tolist() == [True if i == 1 else False for i in range(3)]
+    assert d["promedio"].tolist() == [5.8, 6.1, 4.9]
+    assert d["prio_profe"].tolist()[2] == 2.0 and pd.isna(d["prio_profe"].tolist()[1])
+    assert d["num_seccion"].tolist() == [1, 1, 2]
+
+
+@pytest.mark.parametrize("cambio, columna, valor", [
+    ({"nota": "cinco"}, "Nota en el ramo", "cinco"),
+    ({"promedio": "5,8x"}, "Promedio", "5,8x"),
+    ({"ranking": "primero"}, "Ranking del alumno", "primero"),
+])
+def test_postulaciones_valor_invalido_indica_fila_y_valor(cambio, columna, valor):
+    # el valor inválido está en la primera fila de datos: fila 2 de la planilla, alumno P1
+    with pytest.raises(ValueError) as error:
+        datos.cargar_postulaciones(_postulaciones_texto(**cambio))
+    mensaje = str(error.value)
+    assert f"«{columna}»" in mensaje
+    assert f"fila 2 (alumno P1): «{valor}»" in mensaje
+    assert "Corríjalos en esta fila:" in mensaje
+
+
+def test_postulaciones_lista_todas_las_filas_invalidas():
+    import io
+    df = pd.read_excel(_postulaciones_texto(), engine="calamine")
+    df["Promedio"] = ["5,8", "seis", "x"]
+    b = io.BytesIO(); df.to_excel(b, index=False); b.seek(0)
+    with pytest.raises(ValueError) as error:
+        datos.cargar_postulaciones(b)
+    mensaje = str(error.value)
+    assert "fila 3 (alumno P2): «seis»" in mensaje and "fila 4 (alumno P3): «x»" in mensaje
+    assert "fila 2" not in mensaje
+
+
+def test_postulaciones_informa_todas_las_columnas_con_problemas():
+    with pytest.raises(ValueError) as error:
+        datos.cargar_postulaciones(_postulaciones_texto(nota="cinco", promedio="5,8x"))
+    mensaje = str(error.value)
+    assert "«Nota en el ramo»" in mensaje and "«Promedio»" in mensaje
+
+
+def test_postulaciones_lista_errores_sin_resumir():
+    # 40 valores inválidos: se listan los 40, sin «… y N más»
+    serie = pd.Series(["x"] * 40)
+    with pytest.raises(ValueError) as error:
+        datos._numeros(serie, "Promedio", pd.Series([f"P{i}" for i in range(40)]))
+    mensaje = str(error.value)
+    assert "Corríjalos en estas 40 filas:" in mensaje
+    assert mensaje.count("\n- fila ") == 40 and "fila 41 (alumno P39)" in mensaje
+    assert "más" not in mensaje

@@ -49,6 +49,9 @@ def _leer_spreadsheetml(contenido):
         raise ValueError("La planilla XML no tiene ninguna hoja con datos.")
     filas = []
     for fila in hoja.findall("ss:Row", ns):
+        salto = fila.get(f"{{{_NS_SS}}}Index")     # filas vacías omitidas: el índice salta (base 1)
+        while salto and len(filas) < int(salto) - 1:
+            filas.append({})
         valores, col = {}, 0
         for celda in fila.findall("ss:Cell", ns):
             indice = celda.get(f"{{{_NS_SS}}}Index")   # celdas vacías omitidas: el índice salta (base 1)
@@ -94,6 +97,47 @@ def _faltantes(df, columnas, archivo):
                          "Revise el formato (la página de inicio de la aplicación lista las columnas).")
 
 
+def _fila_excel(indice):
+    """Fila de la planilla tal como se ve al abrirla: la 1 es el encabezado, los datos parten en la 2."""
+    return int(indice) + 2
+
+
+def _en_filas(filas):
+    return "en esta fila" if len(filas) == 1 else f"en estas {len(filas)} filas"
+
+
+def _lista_errores(filas):
+    """Todas las filas con problema, una por línea (sin resumir: hay que corregirlas todas)."""
+    return "\n".join(f"- {f}" for f in filas)
+
+
+def _numeros(serie, columna, alumnos=None, permitidos=(), obligatoria=False):
+    """Convierte una columna a número aceptando coma decimal («5,3») y espacios («5.3 »).
+
+    Las celdas vacías quedan vacías (sin nota, sin ranking). Los textos de `permitidos` (p. ej. la «A» de
+    convalidado) también quedan vacíos. Cualquier otro valor que no sea número detiene la carga con un
+    mensaje: así un formato inesperado no se convierte en silencio en notas vacías."""
+    texto = serie.astype("string").str.strip()
+    vacio = serie.isna() | texto.eq("")
+    permitido = texto.str.upper().isin([v.upper() for v in permitidos])
+    numero = pd.to_numeric(texto.str.replace(",", ".", regex=False), errors="coerce")
+    def donde(i):
+        quien = f" (alumno {alumnos.loc[i]})" if alumnos is not None and pd.notna(alumnos.loc[i]) else ""
+        return f"fila {_fila_excel(i)}{quien}"
+
+    invalidos = serie[numero.isna() & ~vacio & ~permitido]
+    if len(invalidos):
+        filas = [f"{donde(i)}: «{v}»" for i, v in invalidos.items()]
+        extra = f" o «{permitidos[0]}»" if permitidos else ""
+        raise ValueError(f"La columna «{columna}» del archivo de postulaciones tiene valores que no son números"
+                         f"{extra}. Corríjalos {_en_filas(filas)}:\n" + _lista_errores(filas))
+    if obligatoria and numero.isna().any():
+        filas = [donde(i) for i in serie.index[numero.isna()]]
+        raise ValueError(f"La columna «{columna}» del archivo de postulaciones no puede estar vacía. "
+                         f"Complétela {_en_filas(filas)}:\n" + _lista_errores(filas))
+    return numero.astype("float64")
+
+
 def cargar_postulaciones(ruta):
     df = leer_planilla(ruta)
     if df.empty:
@@ -107,13 +151,24 @@ def cargar_postulaciones(ruta):
     if desconocidos:
         raise ValueError(f"Tipos de ayudante desconocidos: {sorted(desconocidos)} "
                          f"(se esperan {', '.join(PREFIJO_TIPO)})")
-    df["num_seccion"] = pd.to_numeric(df["num_seccion"], errors="raise").astype(int)
+    # columnas numéricas: se revisan todas y se informan juntos los problemas de todas las columnas
     texto_nota = df["nota"].astype(str).str.strip().str.upper()
     df["nota_convalidada"] = texto_nota.eq("A")  # "A" = convalidado: aprobado, sin nota
-    df["nota"] = pd.to_numeric(df["nota"], errors="coerce")
-    df["promedio"] = pd.to_numeric(df["promedio"], errors="coerce")
-    df["prio_profe"] = pd.to_numeric(df["prio_profe"], errors="coerce")
-    df["prio_alumno"] = pd.to_numeric(df["prio_alumno"], errors="coerce")
+    errores, convertidas = [], {}
+    for col, nombre, extra in (("num_seccion", "Sección", {"obligatoria": True}),
+                               ("nota", "Nota en el ramo", {"permitidos": ("A",)}),
+                               ("promedio", "Promedio", {}),
+                               ("prio_profe", "Ranking del profesor", {}),
+                               ("prio_alumno", "Ranking del alumno", {})):
+        try:
+            convertidas[col] = _numeros(df[col], nombre, df["alumno"], **extra)
+        except ValueError as e:
+            errores.append(str(e))
+    if errores:
+        raise ValueError("\n\n".join(errores))
+    for col, valores in convertidas.items():
+        df[col] = valores
+    df["num_seccion"] = df["num_seccion"].astype(int)
     # sin orden del alumno: después de las que sí ordenó
     sin_prio = df["prio_alumno"].isna()
     if sin_prio.any():

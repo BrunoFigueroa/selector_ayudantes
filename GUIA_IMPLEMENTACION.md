@@ -101,6 +101,13 @@ Reglas que aplica hoy `cargar_postulaciones` y que el adaptador debe mantener:
 - `nota` con el valor `A` se convierte en `NaN` y marca `nota_convalidada`. Una nota vacía o convalidada no
   descalifica al alumno.
 - Rechaza tipos de ayudante distintos de los tres esperados.
+- `num_seccion`, `nota`, `promedio`, `prio_profe` y `prio_alumno` pasan por `datos._numeros`: acepta coma
+  decimal y espacios, y deja vacías las celdas vacías (y la `A` de la nota). Un valor que no es número, o una
+  `Sección` vacía, detiene la carga con un `ValueError` que lista todas las celdas con problema (fila de la
+  planilla, alumno y valor), de todas las columnas a la vez. **No reemplazarlo por
+  `pd.to_numeric(errors="coerce")`**: eso convierte los valores mal escritos en vacíos sin avisar, y el modelo
+  los trataría como alumnos sin nota (no elegibles). Si los datos vienen de una base de datos con columnas
+  numéricas, esta revisión deja de ser necesaria, pero conviene mantener la regla de fallar con el detalle.
 
 **Recomendación.** En vez de reescribir estas reglas, dividir `cargar_postulaciones` en dos funciones: una que
 lee (`pd.read_excel`) y otra que normaliza un DataFrame ya leído. Así el adaptador consulta la base de datos,
@@ -347,6 +354,8 @@ comportamiento que no debe cambiar:
 | `test_gravedad_prefiere_al_que_esta_mas_cerca`, `test_gravedad_solo_para_no_elegibles` (`test_secciones_causales.py`) | El ejemplo de la reunión (0,18 contra 0,29) y que no afecta a los elegibles |
 | `test_pipeline_resultado_base` (`test_web.py`) | Con los datos de 2026-2: toda la oferta 163/218 y 0 choques; histórico 124/124 |
 | `test_semestre_nuevo_sin_seleccion`, `test_semestre_nuevo_sin_ranking` (`test_web.py`) | Funciona antes de asignar y sin rankings de los profesores |
+| `test_planilla_xml_de_excel_2003` (`test_secciones_causales.py`) | Lee la planilla XML que SAP exporta como `.xls` |
+| `test_postulaciones_con_coma_decimal`, `test_postulaciones_valor_invalido_indica_fila_y_valor`, `test_postulaciones_lista_todas_las_filas_invalidas`, `test_postulaciones_informa_todas_las_columnas_con_problemas`, `test_postulaciones_lista_errores_sin_resumir` (`test_secciones_causales.py`) | Coma decimal aceptada; un valor inválido nunca pasa en silencio y se informa con fila, alumno y valor |
 
 **Prueba de regresión recomendada.** Una vez escrito el adaptador, alimentarlo con los datos de 2026-2 y
 comprobar que la propuesta coincide fila por fila con la del código original

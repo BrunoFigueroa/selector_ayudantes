@@ -138,6 +138,11 @@ Formato esperado:
 - `Sección` es el número de la ayudantía (cátedra y corrector) o del laboratorio en la programación SAP; con
   él, cada postulación se vincula exactamente con su unidad y su bloque horario. Cuando dos secciones SAP
   comparten cátedra y ayudantía (cursos con laboratorio), forman una sola unidad de cátedra y de corrección.
+- `Sección`, `Nota en el ramo`, `Promedio` y los dos rankings deben ser números. Se acepta coma decimal
+  (`5,3`) y espacios sobrantes; una nota `A` (convalidada) o una celda vacía también se aceptan, salvo en
+  `Sección`, que es obligatoria. Si algún valor no se puede leer, la carga se detiene y la página lista
+  **todas** las celdas con problema, con su fila en la planilla, el alumno y el valor (por ejemplo
+  `fila 15 (alumno P003): «5,8x»`), para corregirlas y volver a subir el archivo.
 - `Tipo de ayudante`: `Cátedra`, `Corrector` o `Laboratorio`. `Seleccionado`: `Sí` marca la asignación manual (la columna
   `Estado` no se usa).
 - Antes de asignar, las postulaciones no traen `Seleccionado`: la aplicación lo detecta, usa *toda la oferta* y no

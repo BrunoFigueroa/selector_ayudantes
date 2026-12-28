@@ -160,7 +160,9 @@ def seccion_datos():
         post, oferta = cargar(post_bytes, oferta_bytes)
     except Exception as e:  # columnas faltantes, archivo dañado, etc.
         aviso.empty()
-        sb.error(f"No se pudieron leer los datos: {e}")
+        sb.error("No se pudieron leer los datos: vea el detalle en la página.")
+        st.title("Selector de ayudantes")
+        st.error(f"**No se pudieron leer los datos.** {e}")
         st.stop()
     sb.caption(f"**Postulaciones:** {len(post):,} filas, {post['alumno'].nunique()} alumnos, "
                f"{post['sigla'].nunique()} cursos  \n**Programación:** {oferta['sigla'].nunique()} cursos CIT, "
