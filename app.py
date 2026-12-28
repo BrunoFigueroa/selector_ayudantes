@@ -171,7 +171,11 @@ def seccion_datos():
             "hay_causal": bool(post["causal"].notna().any()),
             "semestre_archivo": causales.semestre_en_archivo(post["causal"]),
             "carga": (aviso, progreso, clave)}
-    if not info["hay_historico"]:
+    faltantes = post.attrs.get("opcionales_faltantes", [])
+    for c in faltantes:
+        sb.warning(f"Las postulaciones no traen la columna «{c}»: {datos.EFECTO_OPCIONAL[c]}. "
+                   "Si la columna está con otro nombre, renómbrela y vuelva a subir el archivo.")
+    if not info["hay_historico"] and "Seleccionado" not in faltantes:
         sb.info("Las postulaciones no traen asignación previa («Seleccionado»): no hay comparación con el proceso manual.")
     return post_bytes, oferta_bytes, info
 

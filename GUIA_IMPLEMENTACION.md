@@ -101,6 +101,10 @@ Reglas que aplica hoy `cargar_postulaciones` y que el adaptador debe mantener:
 - `nota` con el valor `A` se convierte en `NaN` y marca `nota_convalidada`. Una nota vacía o convalidada no
   descalifica al alumno.
 - Rechaza tipos de ayudante distintos de los tres esperados.
+- `datos._alinear_columnas` reconoce los nombres de columna sin importar mayúsculas, acentos ni espacios, y se
+  detiene si dos columnas del archivo corresponden a la misma. No acepta sinónimos a propósito (podrían
+  coincidir con columnas nuevas que significan otra cosa). Las columnas opcionales que no vienen quedan en
+  `df.attrs["opcionales_faltantes"]`, y la aplicación las avisa con su efecto (`datos.EFECTO_OPCIONAL`).
 - `num_seccion`, `nota`, `promedio`, `prio_profe` y `prio_alumno` pasan por `datos._numeros`: acepta coma
   decimal y espacios, y deja vacías las celdas vacías (y la `A` de la nota). Un valor que no es número, o una
   `Sección` vacía, detiene la carga con un `ValueError` que lista todas las celdas con problema (fila de la

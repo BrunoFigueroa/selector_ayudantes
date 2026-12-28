@@ -135,6 +135,10 @@ Formato esperado:
 | Postulaciones | `ID alumno`, `Código`, `Asignatura`, `Sección`, `Tipo de ayudante`, `Nota en el ramo`, `Promedio`, `Ranking del alumno` | `Ranking del profesor`, `Seleccionado`, `Causal de eliminación` |
 | Programación SAP | `Asignatura`, `Nombre Asig.`, `Sección`, `Descrip. Evento`, `Horario`, `Profesor` | el resto |
 
+- Los nombres de columna se reconocen sin importar mayúsculas, acentos ni espacios sobrantes (`seccion`,
+  `ID ALUMNO` o `Promedio ` valen igual); el orden de las columnas no importa y las demás columnas se ignoran.
+  Si falta una columna opcional, la aplicación lo avisa y sigue: si en realidad viene con otro nombre (por
+  ejemplo `Causal eliminación`), hay que renombrarla, porque sin ella no se aplica esa regla.
 - `Sección` es el número de la ayudantía (cátedra y corrector) o del laboratorio en la programación SAP; con
   él, cada postulación se vincula exactamente con su unidad y su bloque horario. Cuando dos secciones SAP
   comparten cátedra y ayudantía (cursos con laboratorio), forman una sola unidad de cátedra y de corrección.

@@ -14,7 +14,7 @@ Uso:
 import argparse
 from pathlib import Path
 
-from ayudantias import costos, pipeline
+from ayudantias import costos, datos, pipeline
 from ayudantias.config import Parametros
 
 BASE = Path(__file__).parent
@@ -39,6 +39,8 @@ def main():
         p = p.con(cupos=args.cupos)
 
     post, oferta = pipeline.cargar(args.datos, args.oferta)
+    for c in post.attrs.get("opcionales_faltantes", []):
+        print(f"AVISO: las postulaciones no traen la columna «{c}»: {datos.EFECTO_OPCIONAL[c]}.")
     if args.exportar_elegibilidad:
         ruta = Path(args.exportar_elegibilidad)
         ruta.parent.mkdir(parents=True, exist_ok=True)

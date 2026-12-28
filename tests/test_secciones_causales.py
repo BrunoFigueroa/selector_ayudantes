@@ -252,3 +252,35 @@ def test_postulaciones_lista_errores_sin_resumir():
     assert "Corríjalos en estas 40 filas:" in mensaje
     assert mensaje.count("\n- fila ") == 40 and "fila 41 (alumno P39)" in mensaje
     assert "más" not in mensaje
+
+
+def _con_columnas(renombres, quitar=()):
+    import io
+    b = _postulaciones_texto()
+    df = pd.read_excel(b, engine="calamine").rename(columns=renombres).drop(columns=list(quitar))
+    salida = io.BytesIO(); df.to_excel(salida, index=False); salida.seek(0)
+    return salida
+
+
+def test_columnas_ignoran_mayusculas_acentos_y_espacios():
+    original = datos.cargar_postulaciones(_postulaciones_texto())
+    d = datos.cargar_postulaciones(_con_columnas({
+        "ID alumno": "id ALUMNO", "Sección": " Seccion", "Nota en el ramo": "Nota  en el ramo ",
+        "Ranking del profesor": "RANKING DEL PROFESOR"}))
+    pd.testing.assert_frame_equal(d, original)
+    assert d.attrs["opcionales_faltantes"] == ["Seleccionado", "Causal de eliminación"]
+
+
+def test_columna_que_coincide_dos_veces_se_rechaza():
+    import io
+    df = pd.read_excel(_postulaciones_texto(), engine="calamine")
+    df["seccion"] = df["Sección"]
+    b = io.BytesIO(); df.to_excel(b, index=False); b.seek(0)
+    with pytest.raises(ValueError, match="«Sección»: «Sección», «seccion»"):
+        datos.cargar_postulaciones(b)
+
+
+def test_columna_opcional_con_otro_nombre_se_informa():
+    d = datos.cargar_postulaciones(_con_columnas({"Ranking del profesor": "Ranking profesor"}))
+    assert "Ranking del profesor" in d.attrs["opcionales_faltantes"]
+    assert d["prio_profe"].isna().all()

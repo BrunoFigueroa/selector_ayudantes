@@ -6,6 +6,7 @@ eliminación del alumno. La sección coincide con el grupo de ayudantía
 horario de cada unidad se conoce con exactitud: no hay ninguna parte aleatoria.
 """
 import io
+import unicodedata
 import xml.etree.ElementTree as ET
 
 import pandas as pd
@@ -31,6 +32,12 @@ VALORES_SELECCIONADO = ("SÍ", "SI", "S", "1", "TRUE", "VERDADERO")  # «Selecci
 # calamine lee .xls y .xlsx (xlrd, el lector de .xls de pandas, está obsoleto)
 MOTOR_EXCEL = "calamine"
 COLUMNAS_OFERTA = ("Asignatura", "Nombre Asig.", "Sección", "Descrip. Evento", "Horario", "Profesor")
+# qué deja de funcionar si el archivo no trae una columna opcional (se avisa: puede ser un cambio de nombre)
+EFECTO_OPCIONAL = {
+    "Ranking del profesor": "no se usarán los rankings de los profesores (se ordena por notas)",
+    "Seleccionado": "no hay asignación previa con qué comparar (escenario «Histórico»)",
+    "Causal de eliminación": "no se aplicará la regla de causal de eliminación: ningún alumno queda excluido por causal",
+}
 # SAP también exporta «.xls» que en realidad son planillas XML de Excel 2003 (SpreadsheetML): texto, no un
 # Excel binario. Ni calamine ni xlrd las leen, así que se interpretan aquí con la librería estándar.
 _NS_SS = "urn:schemas-microsoft-com:office:spreadsheet"
@@ -90,6 +97,32 @@ def leer_planilla(fuente):
     return pd.read_excel(io.BytesIO(contenido), engine=MOTOR_EXCEL)
 
 
+def _clave_columna(nombre):
+    """Nombre de columna sin mayúsculas, acentos ni espacios sobrantes: «Sección » = «seccion»."""
+    texto = unicodedata.normalize("NFKD", str(nombre))
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    return " ".join(texto.split()).casefold()
+
+
+def _alinear_columnas(df, esperadas, archivo):
+    """Renombra a su nombre oficial las columnas que coinciden salvo mayúsculas, acentos o espacios.
+
+    Solo toca las columnas que usa el programa. Si dos columnas del archivo corresponden a la misma, se detiene
+    en vez de elegir una."""
+    oficial = {_clave_columna(c): c for c in esperadas}
+    encontradas = {}
+    for col in df.columns:
+        destino = oficial.get(_clave_columna(col))
+        if destino is not None:
+            encontradas.setdefault(destino, []).append(col)
+    repetidas = {d: cols for d, cols in encontradas.items() if len(cols) > 1}
+    if repetidas:
+        detalle = "; ".join(f"«{d}»: " + ", ".join(f"«{c}»" for c in cols) for d, cols in repetidas.items())
+        raise ValueError(f"El archivo de {archivo} tiene varias columnas que corresponden a la misma ({detalle}). "
+                         "Deje solo una de cada una.")
+    return df.rename(columns={cols[0]: d for d, cols in encontradas.items() if cols[0] != d})
+
+
 def _faltantes(df, columnas, archivo):
     faltan = [c for c in columnas if c not in df.columns]
     if faltan:
@@ -142,10 +175,11 @@ def cargar_postulaciones(ruta):
     df = leer_planilla(ruta)
     if df.empty:
         raise ValueError("El archivo de postulaciones no tiene filas.")
+    df = _alinear_columnas(df, COLUMNAS, "postulaciones")
     _faltantes(df, [c for c in COLUMNAS if c not in OPCIONALES], "postulaciones")
-    for c in OPCIONALES:
-        if c not in df.columns:
-            df[c] = None
+    opcionales_faltantes = [c for c in OPCIONALES if c not in df.columns]
+    for c in opcionales_faltantes:
+        df[c] = None
     df = df[list(COLUMNAS)].rename(columns=COLUMNAS)
     desconocidos = set(df["tipo"]) - set(PREFIJO_TIPO)
     if desconocidos:
@@ -177,7 +211,10 @@ def cargar_postulaciones(ruta):
                                .isin(VALORES_SELECCIONADO))
     df["seccion"] = [f"{s}-{PREFIJO_TIPO[t]}-{n:02d}" for s, t, n in zip(df["sigla"], df["tipo"], df["num_seccion"])]
     df["total_postulaciones"] = df.groupby("alumno")["alumno"].transform("size")
-    return df.reset_index(drop=True).reset_index(names="id_postulacion")
+    df = df.reset_index(drop=True).reset_index(names="id_postulacion")
+    # columnas opcionales que no vinieron (o vinieron con otro nombre): la aplicación lo avisa
+    df.attrs["opcionales_faltantes"] = opcionales_faltantes
+    return df
 
 
 def tabla_secciones(df, modo_cupos="historico", oferta=None):
@@ -235,7 +272,7 @@ def cargar_oferta(ruta, prefijo="CIT"):
       Si el curso no tiene ayudantía, un corrector por sección SAP.
     - Laboratorio: un ayudante por evento LABORATORIO. Bloque = el del laboratorio.
     """
-    h = leer_planilla(ruta).dropna(how="all")
+    h = _alinear_columnas(leer_planilla(ruta).dropna(how="all"), COLUMNAS_OFERTA, "programación académica")
     _faltantes(h, COLUMNAS_OFERTA, "programación académica")
     h = h[h["Asignatura"].astype(str).str.startswith(prefijo)].copy()
     if h.empty:
