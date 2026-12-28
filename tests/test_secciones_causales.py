@@ -151,3 +151,36 @@ def test_gravedad_solo_para_no_elegibles(entradas):
     assert (a.loc[a["elegible"], "gravedad"] == 0).all()
     assert (a.loc[~a["elegible"], "gravedad"] > 0).all()
     assert a["gravedad"].between(0, 1).all()
+
+
+# --- planillas XML de Excel 2003 (SAP las exporta con extensión .xls) -------------
+
+_XML_SAP = """<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Sheet1"><Table>
+<Row><Cell><Data ss:Type="String">Asignatura</Data></Cell><Cell><Data ss:Type="String">Nombre Asig.</Data></Cell>
+<Cell><Data ss:Type="String">Sección</Data></Cell><Cell><Data ss:Type="String">Descrip. Evento</Data></Cell>
+<Cell><Data ss:Type="String">Horario</Data></Cell><Cell><Data ss:Type="String">Profesor</Data></Cell></Row>
+<Row><Cell><Data ss:Type="String">CIT9999</Data></Cell><Cell><Data ss:Type="String">CURSO</Data></Cell>
+<Cell><Data ss:Type="String">Sección 1</Data></Cell><Cell><Data ss:Type="String">CÁTEDRA 01</Data></Cell>
+<Cell><Data ss:Type="String">LU JU 08:30 - 09:50</Data></Cell><Cell><Data ss:Type="String">PROFE UNO</Data></Cell></Row>
+<Row><Cell><Data ss:Type="String">CIT9999</Data></Cell><Cell><Data ss:Type="String">CURSO</Data></Cell>
+<Cell><Data ss:Type="String">Sección 1</Data></Cell><Cell><Data ss:Type="String">AYUDANTÍA OBLIGATORIA 01</Data></Cell>
+<Cell><Data ss:Type="String">MI 10:00 - 11:20</Data></Cell></Row>
+<Row/>
+<Row><Cell><Data ss:Type="String">CIT9999</Data></Cell><Cell ss:Index="3"><Data ss:Type="String">Sección 2</Data></Cell>
+<Cell><Data ss:Type="String">LABORATORIO 02</Data></Cell><Cell><Data ss:Type="String">VI 14:30 - 15:50</Data></Cell>
+<Cell><Data ss:Type="Number">7</Data></Cell></Row>
+</Table></Worksheet></Workbook>"""
+
+
+def test_planilla_xml_de_excel_2003():
+    import io
+    tabla = datos.leer_planilla(io.BytesIO(_XML_SAP.encode()))
+    assert list(tabla.columns) == list(datos.COLUMNAS_OFERTA)
+    assert len(tabla) == 4                                   # incluye la fila vacía
+    assert tabla.iloc[3]["Sección"] == "Sección 2"           # ss:Index salta la columna vacía
+    assert tabla.iloc[3]["Profesor"] == 7.0                  # ss:Type="Number" -> número
+    of = datos.cargar_oferta(io.BytesIO(_XML_SAP.encode()))
+    assert of.loc["CIT9999-CAT-G01", "bloque"] == "MI 10:00"
+    assert of.loc["CIT9999-CAT-G01", "profesor"] == "PROFE UNO"
+    assert of.loc["CIT9999-LAB-02", "bloque"] == "VI 14:30"

@@ -116,7 +116,9 @@ La aplicación **no usa ningún archivo por defecto**. Al abrirla muestra las in
 archivos en la barra lateral, *Datos del semestre*:
 
 - **Postulaciones** (`.xls` o `.xlsx`), exportadas de la plataforma de postulación.
-- **Programación académica** (`.xls` o `.xlsx`), exportada de SAP.
+- **Programación académica** (`.xls` o `.xlsx`), exportada de SAP. También se acepta el «.xls» que SAP
+  exporta como planilla XML de Excel 2003 (por ejemplo `ING_CIVIL_EN_INFOR_Y_TEL.xls`): aunque no es un Excel
+  binario, la aplicación lo reconoce y lo lee igual. Lo mismo vale para el archivo de postulaciones.
 
 Los archivos se validan al subirlos (si falta una columna, se indica cuál) y se usan solo durante esa sesión:
 al recargar la página hay que subirlos de nuevo. En la versión web se procesan **dentro del navegador**: no

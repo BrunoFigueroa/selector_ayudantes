@@ -5,6 +5,9 @@ eliminación del alumno. La sección coincide con el grupo de ayudantía
 (cátedra/corrector) o de laboratorio de la programación SAP, así que el bloque
 horario de cada unidad se conoce con exactitud: no hay ninguna parte aleatoria.
 """
+import io
+import xml.etree.ElementTree as ET
+
 import pandas as pd
 
 COLUMNAS = {
@@ -28,6 +31,60 @@ VALORES_SELECCIONADO = ("SÍ", "SI", "S", "1", "TRUE", "VERDADERO")  # «Selecci
 # calamine lee .xls y .xlsx (xlrd, el lector de .xls de pandas, está obsoleto)
 MOTOR_EXCEL = "calamine"
 COLUMNAS_OFERTA = ("Asignatura", "Nombre Asig.", "Sección", "Descrip. Evento", "Horario", "Profesor")
+# SAP también exporta «.xls» que en realidad son planillas XML de Excel 2003 (SpreadsheetML): texto, no un
+# Excel binario. Ni calamine ni xlrd las leen, así que se interpretan aquí con la librería estándar.
+_NS_SS = "urn:schemas-microsoft-com:office:spreadsheet"
+
+
+def _es_spreadsheetml(contenido):
+    inicio = contenido[:4096].lstrip(b"\xef\xbb\xbf \t\r\n")
+    return inicio.startswith(b"<?xml") and _NS_SS.encode() in contenido[:4096]
+
+
+def _leer_spreadsheetml(contenido):
+    """Primera hoja de una planilla XML de Excel 2003 como DataFrame (la primera fila son los encabezados)."""
+    ns = {"ss": _NS_SS}
+    hoja = ET.fromstring(contenido).find("ss:Worksheet/ss:Table", ns)
+    if hoja is None:
+        raise ValueError("La planilla XML no tiene ninguna hoja con datos.")
+    filas = []
+    for fila in hoja.findall("ss:Row", ns):
+        valores, col = {}, 0
+        for celda in fila.findall("ss:Cell", ns):
+            indice = celda.get(f"{{{_NS_SS}}}Index")   # celdas vacías omitidas: el índice salta (base 1)
+            col = int(indice) - 1 if indice else col
+            dato = celda.find("ss:Data", ns)
+            if dato is not None and dato.text is not None:
+                texto = dato.text
+                if dato.get(f"{{{_NS_SS}}}Type") == "Number":
+                    try:
+                        texto = float(texto)
+                    except ValueError:
+                        pass
+                valores[col] = texto
+            col += 1 + int(celda.get(f"{{{_NS_SS}}}MergeAcross", 0))
+        filas.append(valores)
+    if not filas:
+        raise ValueError("La planilla XML está vacía.")
+    ancho = max((max(f) + 1 for f in filas if f), default=0)
+    tabla = [[f.get(i) for i in range(ancho)] for f in filas]
+    encabezados = [str(h).strip() if h is not None else f"Columna {i + 1}" for i, h in enumerate(tabla[0])]
+    return pd.DataFrame(tabla[1:], columns=encabezados)
+
+
+def leer_planilla(fuente):
+    """Lee un .xls/.xlsx (ruta o archivo subido). Acepta también las planillas XML de Excel 2003 que SAP
+    exporta con extensión .xls."""
+    if hasattr(fuente, "read"):
+        contenido = fuente.read()
+        if hasattr(fuente, "seek"):
+            fuente.seek(0)
+    else:
+        with open(fuente, "rb") as f:
+            contenido = f.read()
+    if _es_spreadsheetml(contenido):
+        return _leer_spreadsheetml(contenido)
+    return pd.read_excel(io.BytesIO(contenido), engine=MOTOR_EXCEL)
 
 
 def _faltantes(df, columnas, archivo):
@@ -38,7 +95,7 @@ def _faltantes(df, columnas, archivo):
 
 
 def cargar_postulaciones(ruta):
-    df = pd.read_excel(ruta, engine=MOTOR_EXCEL)
+    df = leer_planilla(ruta)
     if df.empty:
         raise ValueError("El archivo de postulaciones no tiene filas.")
     _faltantes(df, [c for c in COLUMNAS if c not in OPCIONALES], "postulaciones")
@@ -123,7 +180,7 @@ def cargar_oferta(ruta, prefijo="CIT"):
       Si el curso no tiene ayudantía, un corrector por sección SAP.
     - Laboratorio: un ayudante por evento LABORATORIO. Bloque = el del laboratorio.
     """
-    h = pd.read_excel(ruta, engine=MOTOR_EXCEL).dropna(how="all")
+    h = leer_planilla(ruta).dropna(how="all")
     _faltantes(h, COLUMNAS_OFERTA, "programación académica")
     h = h[h["Asignatura"].astype(str).str.startswith(prefijo)].copy()
     if h.empty:

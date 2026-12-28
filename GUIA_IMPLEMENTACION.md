@@ -63,6 +63,10 @@ Propiedades útiles para integrar:
 Dependencias del núcleo: **pandas** y **numpy**. `python-calamine` (lectura) y `openpyxl` (escritura) solo hacen falta si se siguen
 usando archivos Excel; `networkx` y `pytest` solo para las pruebas; `streamlit` solo para `app.py`.
 
+`datos.leer_planilla` lee los dos archivos: Excel (`.xls`/`.xlsx`, con calamine) y las planillas XML de Excel
+2003 que SAP exporta con extensión `.xls` (SpreadsheetML, con `xml.etree` de la librería estándar). Si el sistema
+lee los datos directamente de una base de datos, esta función no hace falta.
+
 ## 3. Contratos de datos (lo que el núcleo espera recibir)
 
 ### 3.1 Postulaciones
